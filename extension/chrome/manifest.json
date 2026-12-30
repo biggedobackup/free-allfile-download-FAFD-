@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "File Downloader",
+  "version": "1.1.2",
+  "description": "Envoie les téléchargements du navigateur à l'application File Downloader.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "File Downloader",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "cookies",
+    "downloads",
+    "nativeMessaging",
+    "scripting",
+    "storage",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "magnet.js",
+        "menu.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmu73+DZ4Kp27zZorluN0gEW4Hg5JYbPlE4ASErmjCZmrAUdiFzo8ucZ5I+u2hRZ7ZjdieYpJWu6IEnyEvKvqLYq8MFCYzb9Cflb/OOkQ4Gqipl+Fp+4od5vgehtA5BoLayUNhEj2D26YP0luIlWXDGqJqrfv6OqP75wHwvWOIEpMWMvAEN2OBi4JF9v+lt2WHVMg40NDv8UIYqrCbkJv51DCt+zeJEmbE3zIz5TVvnS2ZOhdRSILfsgu6hcSagcXOmSC6xWCvzFR24kDcpPUf+DjvrT4Ve8LvDbn66dZ7yckWAIHgci4ND891lRbo41P1iCuVksbds3b9zlrI251KwIDAQAB",
+  "minimum_chrome_version": "116",
+  "background": {
+    "service_worker": "background.js"
+  }
+}

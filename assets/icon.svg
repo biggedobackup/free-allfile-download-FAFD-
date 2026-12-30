@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2f9e74"/>
+      <stop offset="1" stop-color="#0d4a35"/>
+    </linearGradient>
+    <linearGradient id="fleche" x1="0" y1="270" x2="0" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d5f0e2"/>
+    </linearGradient>
+  </defs>
+  <!-- Forme standard des icônes macOS : 824 px centrés dans 1024. -->
+  <path fill="url(#fond)" d="M362 100H662C789 100 837 113 874 150C911 187 924 235 924 362V662C924 789 911 837 874 874C837 911 789 924 662 924H362C235 924 187 911 150 874C113 837 100 789 100 662V362C100 235 113 187 150 150C187 113 235 100 362 100Z"/>
+  <!-- Le triangle « lecture », tourné vers le bas, devient la flèche de téléchargement. -->
+  <path fill="url(#fleche)" stroke="url(#fleche)" stroke-width="84" stroke-linejoin="round" d="M352 312H672L512 566Z"/>
+  <!-- Le bac qui le reçoit. -->
+  <path fill="none" stroke="#f2c14e" stroke-width="68" stroke-linecap="round" stroke-linejoin="round" d="M282 604V664Q282 756 374 756H650Q742 756 742 664V604"/>
+</svg>

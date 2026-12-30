@@ -1,0 +1,469 @@
+import { ListView, Palette } from "std-widgets.slint";
+
+export enum JobState { active, paused, done, failed }
+
+export struct JobRow {
+    id: int,
+    badge: string,
+    name: string,
+    detail: string,
+    progress: float,
+    unknown-size: bool,
+    state: JobState,
+}
+
+global Theme {
+    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> window: dark ? #1b1d1c : #f4f5f3;
+    out property <color> surface: dark ? #262928 : #ffffff;
+    out property <color> track: dark ? #3a3f3c : #e3e6e2;
+    out property <color> text: dark ? #eef1ee : #1a201d;
+    out property <color> muted: dark ? #a3aca7 : #5d6963;
+    out property <color> accent: dark ? #3fa37c : #1d7a57;
+    out property <color> accent-hover: dark ? #4bb48b : #186849;
+    out property <color> on-accent: dark ? #0c1a14 : #ffffff;
+    out property <color> danger: dark ? #f08a7c : #b3382a;
+    out property <color> hover: dark ? #353a37 : #e9ece8;
+}
+
+component TextButton {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    min-width: label.preferred-width + (root.primary ? 36px : 20px);
+    min-height: root.primary ? 36px : 28px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.45;
+
+    scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        border-radius: 7px;
+        background: root.primary
+            ? (touch.has-hover ? Theme.accent-hover : Theme.accent)
+            : (touch.has-hover || scope.has-focus ? Theme.hover : transparent);
+        animate background { duration: 120ms; }
+        label := Text {
+            text: root.text;
+            color: root.primary ? Theme.on-accent : Theme.text;
+            font-size: 13px;
+            font-weight: root.primary ? 600 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component LinkField {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    callback edited();
+    callback accepted();
+
+    accessible-role: text-input;
+    accessible-label: "Lien à télécharger";
+    accessible-value: root.text;
+    accessible-placeholder-text: root.placeholder;
+    accessible-action-set-value(value) => {
+        root.text = value;
+        root.edited();
+    }
+    height: 36px;
+    horizontal-stretch: 1;
+    forward-focus: input;
+
+    Rectangle {
+        border-radius: 7px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.muted : Theme.track;
+
+        area := Rectangle {
+            x: 12px;
+            width: parent.width - 24px;
+            clip: true;
+
+            Text {
+                width: 100%;
+                height: 100%;
+                text: root.text == "" && input.preedit-text == "" ? root.placeholder : "";
+                color: Theme.muted;
+                font-size: 14px;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            ContextMenuArea {
+                Menu {
+                    MenuItem { title: "Couper"; enabled: input.has-selection; activated => { input.cut(); } }
+                    MenuItem { title: "Copier"; enabled: input.has-selection; activated => { input.copy(); } }
+                    MenuItem { title: "Coller"; activated => { input.paste(); } }
+                    MenuItem { title: "Tout sélectionner"; enabled: root.text != ""; activated => { input.select-all(); } }
+                }
+
+                input := TextInput {
+                    property <length> scroll;
+                    x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll));
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: 100%;
+                    vertical-alignment: center;
+                    color: Theme.text;
+                    selection-background-color: Theme.accent;
+                    selection-foreground-color: Theme.on-accent;
+                    font-size: 14px;
+                    accessible-role: none;
+                    cursor-position-changed(position) => {
+                        if position.x + self.scroll < 0 {
+                            self.scroll = -position.x;
+                        } else if position.x + self.scroll > parent.width - self.text-cursor-width {
+                            self.scroll = parent.width - position.x - self.text-cursor-width;
+                        }
+                    }
+                    edited => { root.edited(); }
+                    accepted => { root.accepted(); }
+                }
+            }
+        }
+    }
+}
+
+component Segment {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    min-width: label.preferred-width + 24px;
+
+    Rectangle {
+        border-radius: 6px;
+        background: root.selected ? Theme.surface : transparent;
+        label := Text {
+            text: root.text;
+            color: root.selected ? Theme.text : Theme.muted;
+            font-size: 13px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component JobCard {
+    in property <JobRow> job;
+    callback pause();
+    callback resume();
+    callback open();
+    callback reveal();
+    callback remove();
+
+    height: 44px;
+
+    Rectangle {
+        y: 0;
+        height: 40px;
+        border-radius: 8px;
+        background: Theme.surface;
+
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 6px;
+            spacing: 10px;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 40px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: Theme.window;
+                    Text {
+                        text: job.badge;
+                        color: Theme.muted;
+                        font-size: job.badge.character-count > 4 ? 9px : 11px;
+                        font-weight: 700;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                Text {
+                    text: job.name;
+                    color: Theme.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    overflow: elide;
+                    min-width: 0;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    if job.state == JobState.active || job.state == JobState.paused: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            width: 140px;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: Theme.track;
+                            clip: true;
+                            accessible-role: progress-indicator;
+                            accessible-value: round(job.progress * 100);
+                            accessible-value-maximum: 100;
+                            bar := Rectangle {
+                                property <float> phase: job.unknown-size && job.state == JobState.active
+                                    ? mod(animation-tick(), 1.6s) / 1.6s : 0;
+                                x: job.unknown-size ? (parent.width * 1.3 * self.phase - self.width) : 0;
+                                width: job.unknown-size ? parent.width * 0.3 : parent.width * clamp(job.progress, 0, 1);
+                                height: 100%;
+                                border-radius: 2px;
+                                background: job.state == JobState.paused ? Theme.muted : Theme.accent;
+                            }
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: job.detail;
+                        color: job.state == JobState.failed ? Theme.danger : Theme.muted;
+                        font-size: 11px;
+                        overflow: elide;
+                        min-width: 0;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 2px;
+                    if job.state == JobState.active: TextButton { text: "Pause"; clicked => { root.pause(); } }
+                    if job.state == JobState.paused: TextButton { text: "Reprendre"; clicked => { root.resume(); } }
+                    if job.state == JobState.failed: TextButton { text: "Réessayer"; clicked => { root.resume(); } }
+                    if job.state == JobState.done: TextButton { text: "Ouvrir"; clicked => { root.open(); } }
+                    if job.state == JobState.done: TextButton { text: "Voir dans le Finder"; clicked => { root.reveal(); } }
+                    TextButton {
+                        text: job.state == JobState.active || job.state == JobState.paused ? "Annuler" : "Retirer";
+                        clicked => { root.remove(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "File Downloader";
+    icon: @image-url("../assets/icon.svg");
+    preferred-width: 860px;
+    preferred-height: 600px;
+    min-width: 800px;
+    min-height: 420px;
+    background: Theme.window;
+    default-font-family: "Helvetica Neue";
+
+    in property <[JobRow]> jobs;
+    in property <int> done-count;
+    in property <string> folder;
+    in property <string> missing-tools;
+    in-out property <string> message;
+    in-out property <string> link;
+    in-out property <bool> mp3;
+    in-out property <int> quality: 1;
+
+    callback add();
+    callback pick-torrent();
+    callback pick-folder();
+    callback refresh();
+    callback pause(int);
+    callback resume(int);
+    callback open(int);
+    callback reveal(int);
+    callback remove(int);
+
+    forward-focus: field;
+
+    VerticalLayout {
+        padding: 24px;
+        padding-bottom: 14px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            field := LinkField {
+                placeholder: "Collez un lien : vidéo, musique, fichier ou magnet";
+                text <=> root.link;
+                edited => { root.message = ""; }
+                accepted => { root.add(); }
+            }
+            TextButton {
+                text: "Télécharger";
+                primary: true;
+                clicked => { root.add(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                height: 32px;
+                horizontal-stretch: 0;
+                border-radius: 8px;
+                background: Theme.track;
+                HorizontalLayout {
+                    padding: 3px;
+                    Segment { text: "Vidéo ou fichier"; selected: !root.mp3; clicked => { root.mp3 = false; } }
+                    Segment { text: "Audio MP3"; selected: root.mp3; clicked => { root.mp3 = true; } }
+                }
+            }
+            if !root.mp3: Rectangle {
+                height: 32px;
+                horizontal-stretch: 0;
+                border-radius: 8px;
+                background: Theme.track;
+                HorizontalLayout {
+                    padding: 3px;
+                    for label[index] in ["Max", "1080p", "720p", "480p", "360p"]: Segment {
+                        text: label;
+                        selected: root.quality == index;
+                        clicked => { root.quality = index; }
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            TextButton {
+                text: "Ouvrir un fichier .torrent";
+                clicked => { root.pick-torrent(); }
+            }
+        }
+
+        if root.message != "": Text {
+            text: root.message;
+            color: Theme.danger;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+
+        if root.missing-tools != "": Rectangle {
+            border-radius: 8px;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                Text {
+                    text: "Vidéos et MP3 indisponibles : il manque " + root.missing-tools + ".";
+                    color: Theme.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: "Dans le Terminal : brew install yt-dlp ffmpeg";
+                    color: Theme.muted;
+                    font-size: 13px;
+                }
+            }
+        }
+
+        if root.jobs.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            Text {
+                text: "Aucun téléchargement";
+                color: Theme.text;
+                font-size: 17px;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "Collez un lien ci-dessus, puis appuyez sur Entrée.";
+                color: Theme.muted;
+                font-size: 13px;
+                horizontal-alignment: center;
+            }
+        }
+
+        if root.jobs.length > 0: VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.done-count > 1
+                        ? root.done-count + " éléments téléchargés"
+                        : root.done-count + " élément téléchargé";
+                    color: Theme.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                TextButton {
+                    text: "Actualiser";
+                    clicked => { root.refresh(); }
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for job in root.jobs: JobCard {
+                    job: job;
+                    pause => { root.pause(job.id); }
+                    resume => { root.resume(job.id); }
+                    open => { root.open(job.id); }
+                    reveal => { root.reveal(job.id); }
+                    remove => { root.remove(job.id); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: "Enregistrement dans " + root.folder;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+                min-width: 0;
+            }
+            TextButton {
+                text: "Changer de dossier";
+                clicked => { root.pick-folder(); }
+            }
+        }
+    }
+}

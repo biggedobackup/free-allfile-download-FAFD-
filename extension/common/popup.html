@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>File Downloader</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1 id="title">Page actuelle</h1>
+    <fieldset id="quality">
+      <legend>Qualité vidéo</legend>
+      <label><input type="radio" name="quality" value="0" /><span>Max</span></label>
+      <label><input type="radio" name="quality" value="1080" checked /><span>1080p</span></label>
+      <label><input type="radio" name="quality" value="720" /><span>720p</span></label>
+      <label><input type="radio" name="quality" value="480" /><span>480p</span></label>
+    </fieldset>
+    <div class="actions">
+      <button id="download" class="primary">Télécharger</button>
+      <button id="mp3">Audio MP3</button>
+    </div>
+    <p id="status" role="status"></p>
+    <button id="grant" hidden>Autoriser l'accès aux sites</button>
+    <label class="switch">
+      <span>Remplacer les téléchargements du navigateur</span>
+      <input id="intercept" type="checkbox" role="switch" />
+    </label>
+    <script src="popup.js"></script>
+  </body>
+</html>
